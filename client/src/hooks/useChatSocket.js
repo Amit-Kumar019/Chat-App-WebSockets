@@ -12,13 +12,6 @@ function getSocketUrl() {
   return `${protocol}//${window.location.host}`;
 }
 
-/**
- * useChatSocket
- * -------------
- * Encapsulates the entire WebSocket protocol from server.js:
- *   create_room / join_room / room_message / private_message / leave_room
- * and exposes plain React state + action functions to the UI.
- */
 export function useChatSocket() {
   const wsRef = useRef(null);
   const pendingPrivateTarget = useRef(null);

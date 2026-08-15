@@ -1,21 +1,3 @@
-/**
- * server.js
- * ---------
- * WebSocket chat server used to learn how WebSockets work, paired with a
- * React frontend (see ../client).
- *
- *  - Create a room -> random room ID (e.g. "X7K2QP")
- *  - Join a room using that ID
- *  - Broadcast ("room") chat visible to everyone in the room
- *  - Private ("P2P-style") 1-to-1 messages relayed only between the two
- *    people involved (never broadcast to the whole room)
- *
- * In dev, the React app runs separately on Vite's dev server (port 5173)
- * and talks to this server over ws://localhost:3001. In production, run
- * `npm run build` inside /client and this server will also serve the built
- * static files from /client/dist.
- */
-
 const http = require("http");
 const path = require("path");
 const fs = require("fs");
@@ -69,15 +51,12 @@ if (fs.existsSync(clientDist)) {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
-// ---- In-memory state -----------------------------------------------------
-
 // rooms: Map<roomId, Map<clientId, { ws, username }>>
 const rooms = new Map();
 // clientRoom: Map<clientId, roomId>
 const clientRoom = new Map();
 
-// ---- Helpers ---------------------------------------------------------------
-
+// helpers
 function randomId(length = 6) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // avoid confusing 0/O, 1/I
   let out = "";
@@ -124,8 +103,7 @@ function leaveRoom(clientId) {
   clientRoom.delete(clientId);
 }
 
-// ---- WebSocket connection handling -----------------------------------------
-
+// Websocket connection handling
 wss.on("connection", (ws, req) => {
   if (!isAllowedOrigin(req.headers.origin)) {
     ws.close(1008, "Origin not allowed");
@@ -253,6 +231,4 @@ wss.on("connection", (ws, req) => {
   ws.on("close", () => leaveRoom(clientId));
 });
 
-server.listen(PORT, () => {
-  console.log(`WebSocket chat server running at http://localhost:${PORT}`);
-});
+server.listen(PORT, "0.0.0.0");
