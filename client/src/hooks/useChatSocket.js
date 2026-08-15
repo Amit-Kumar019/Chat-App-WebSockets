@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 
-// Where the WebSocket server lives. In dev, Vite serves the React app on
-// :5173 while the Node server runs separately on :3001, so we hard-code
-// that during development. In production (server serving the built app),
-// the socket is opened against the same host that served the page.
+// Resolve the WebSocket server URL with env overrides first.
+// For split deploys (Vercel frontend + Render backend), set VITE_WS_URL.
 function getSocketUrl() {
+  const configured = import.meta.env.VITE_WS_URL;
+  if (configured && configured.trim()) return configured.trim();
+
   const isDev = import.meta.env.DEV;
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   if (isDev) return `${protocol}//${window.location.hostname}:3001`;
@@ -104,7 +105,7 @@ export function useChatSocket() {
           break;
       }
     },
-    [appendMessage]
+    [appendMessage],
   );
 
   const connect = useCallback(
@@ -117,17 +118,21 @@ export function useChatSocket() {
         if (onOpenAction) onOpenAction();
       });
 
-      socket.addEventListener("message", (event) => handleServerMessage(event.data));
+      socket.addEventListener("message", (event) =>
+        handleServerMessage(event.data),
+      );
 
       socket.addEventListener("close", () => {
         setConnected(false);
       });
 
       socket.addEventListener("error", () => {
-        setError("Could not connect to the server. Is it running on port 3001?");
+        setError(
+          "Could not connect to the WebSocket server. Check VITE_WS_URL or ensure the backend is running.",
+        );
       });
     },
-    [handleServerMessage]
+    [handleServerMessage],
   );
 
   const sendRaw = useCallback((payload) => {
@@ -147,22 +152,24 @@ export function useChatSocket() {
       setError("");
       connect(() => sendRaw({ type: "create_room", username }));
     },
-    [connect, sendRaw]
+    [connect, sendRaw],
   );
 
   const joinRoom = useCallback(
     (username, targetRoomId) => {
       setError("");
-      connect(() => sendRaw({ type: "join_room", username, roomId: targetRoomId }));
+      connect(() =>
+        sendRaw({ type: "join_room", username, roomId: targetRoomId }),
+      );
     },
-    [connect, sendRaw]
+    [connect, sendRaw],
   );
 
   const sendRoomMessage = useCallback(
     (text) => {
       sendRaw({ type: "room_message", text });
     },
-    [sendRaw]
+    [sendRaw],
   );
 
   const sendPrivateMessage = useCallback(
@@ -170,7 +177,7 @@ export function useChatSocket() {
       pendingPrivateTarget.current = toUserId;
       sendRaw({ type: "private_message", to: toUserId, text });
     },
-    [sendRaw]
+    [sendRaw],
   );
 
   const leaveRoom = useCallback(() => {

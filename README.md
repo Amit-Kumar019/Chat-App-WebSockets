@@ -87,6 +87,24 @@ npm start        # serves client/dist AND the WebSocket server on port 3001
 
 Then just open **http://localhost:3001** — no separate dev server needed.
 
+## Deploy: Vercel (frontend) + Render (backend)
+
+1. Deploy `server/` as a **Web Service** on Render.
+2. In Render, set env var:
+   - `ALLOWED_ORIGINS=https://your-frontend.vercel.app`
+3. After deploy, copy your backend URL:
+   - `https://your-backend.onrender.com`
+   - WebSocket URL will be `wss://your-backend.onrender.com`
+4. Deploy this repo to Vercel (frontend only via `vercel.json`).
+5. In Vercel project env vars, set:
+   - `VITE_WS_URL=wss://your-backend.onrender.com`
+6. Redeploy Vercel after setting env vars.
+
+Notes:
+
+- Keep `VITE_WS_URL` as `wss://...` in production.
+- Local development still defaults to `ws://localhost:3001`.
+
 ## How it works (the WebSockets part)
 
 1. **Connecting**: `useChatSocket.js` opens `new WebSocket(...)` against the

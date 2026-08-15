@@ -24,13 +24,31 @@ const express = require("express");
 const { WebSocketServer } = require("ws");
 
 const PORT = process.env.PORT || 3001;
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 
 const app = express();
 
-// Allow the Vite dev server (different port) to fetch anything if ever needed.
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.length === 0) return true;
+  return ALLOWED_ORIGINS.includes(origin);
+}
+
+// Allow browser requests from configured frontend origins.
 app.use((req, res, next) => {
-  res.header("Access-Control-Allow-Origin", "*");
+  const origin = req.headers.origin;
+  if (isAllowedOrigin(origin)) {
+    res.header("Access-Control-Allow-Origin", origin || "*");
+    res.header("Vary", "Origin");
+  }
   next();
+});
+
+app.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
 });
 
 // Serve the built React app if it exists (production mode).
@@ -43,7 +61,7 @@ if (fs.existsSync(clientDist)) {
 } else {
   app.get("/", (req, res) => {
     res.send(
-      "WebSocket server is running. Start the React dev server in /client with `npm run dev` and open the printed localhost URL."
+      "WebSocket server is running. Start the React dev server in /client with `npm run dev` and open the printed localhost URL.",
     );
   });
 }
@@ -63,7 +81,8 @@ const clientRoom = new Map();
 function randomId(length = 6) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // avoid confusing 0/O, 1/I
   let out = "";
-  for (let i = 0; i < length; i++) out += chars[crypto.randomInt(0, chars.length)];
+  for (let i = 0; i < length; i++)
+    out += chars[crypto.randomInt(0, chars.length)];
   return out;
 }
 
@@ -78,7 +97,10 @@ function send(ws, payload) {
 function roomUserList(roomId) {
   const room = rooms.get(roomId);
   if (!room) return [];
-  return [...room.entries()].map(([id, info]) => ({ id, username: info.username }));
+  return [...room.entries()].map(([id, info]) => ({
+    id,
+    username: info.username,
+  }));
 }
 
 function broadcastToRoom(roomId, payload, exceptClientId = null) {
@@ -104,7 +126,12 @@ function leaveRoom(clientId) {
 
 // ---- WebSocket connection handling -----------------------------------------
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
+  if (!isAllowedOrigin(req.headers.origin)) {
+    ws.close(1008, "Origin not allowed");
+    return;
+  }
+
   const clientId = randomClientId();
   ws.clientId = clientId;
 
@@ -128,7 +155,12 @@ wss.on("connection", (ws) => {
         rooms.get(roomId).set(clientId, { ws, username });
         clientRoom.set(clientId, roomId);
 
-        send(ws, { type: "joined", roomId, selfId: clientId, users: roomUserList(roomId) });
+        send(ws, {
+          type: "joined",
+          roomId,
+          selfId: clientId,
+          users: roomUserList(roomId),
+        });
         break;
       }
 
@@ -138,22 +170,35 @@ wss.on("connection", (ws) => {
         const room = rooms.get(roomId);
 
         if (!room) {
-          send(ws, { type: "error", message: `Room "${roomId}" was not found.` });
+          send(ws, {
+            type: "error",
+            message: `Room "${roomId}" was not found.`,
+          });
           break;
         }
 
         room.set(clientId, { ws, username });
         clientRoom.set(clientId, roomId);
 
-        send(ws, { type: "joined", roomId, selfId: clientId, users: roomUserList(roomId) });
-        broadcastToRoom(roomId, { type: "user_joined", user: { id: clientId, username } }, clientId);
+        send(ws, {
+          type: "joined",
+          roomId,
+          selfId: clientId,
+          users: roomUserList(roomId),
+        });
+        broadcastToRoom(
+          roomId,
+          { type: "user_joined", user: { id: clientId, username } },
+          clientId,
+        );
         break;
       }
 
       case "room_message": {
         const roomId = clientRoom.get(clientId);
         const room = rooms.get(roomId);
-        if (!room) return send(ws, { type: "error", message: "You are not in a room." });
+        if (!room)
+          return send(ws, { type: "error", message: "You are not in a room." });
 
         const info = room.get(clientId);
         broadcastToRoom(roomId, {
@@ -169,12 +214,16 @@ wss.on("connection", (ws) => {
       case "private_message": {
         const roomId = clientRoom.get(clientId);
         const room = rooms.get(roomId);
-        if (!room) return send(ws, { type: "error", message: "You are not in a room." });
+        if (!room)
+          return send(ws, { type: "error", message: "You are not in a room." });
 
         const info = room.get(clientId);
         const target = room.get(msg.to);
         if (!target) {
-          return send(ws, { type: "error", message: "That user is no longer in the room." });
+          return send(ws, {
+            type: "error",
+            message: "That user is no longer in the room.",
+          });
         }
 
         const payload = {
@@ -194,7 +243,10 @@ wss.on("connection", (ws) => {
         break;
 
       default:
-        send(ws, { type: "error", message: `Unknown message type: ${msg.type}` });
+        send(ws, {
+          type: "error",
+          message: `Unknown message type: ${msg.type}`,
+        });
     }
   });
 
