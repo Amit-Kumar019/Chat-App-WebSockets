@@ -13,7 +13,7 @@ auth — everything lives in memory so it's easy to read and reason about.
   connections, never broadcasting it — that's the "P2P" behavior. (True
   browser-to-browser WebRTC needs a signaling server + STUN/TURN, which is
   beyond a "learn WebSockets" project — this keeps the same peer-to-peer
-  *concept* using plain WebSockets.)
+  _concept_ using plain WebSockets.)
 - **React frontend** — componentized: `Login`, `ChatRoom`, `Sidebar`,
   `MessageList`, `Composer`, plus a `useChatSocket` hook that owns the
   entire WebSocket protocol and exposes plain state to your components.
@@ -71,6 +71,7 @@ tabs, use different usernames, create a room in one tab, and join it from
 the other using the room ID shown in the sidebar.
 
 > Prefer running them separately? Two terminals:
+>
 > ```bash
 > cd server && npm install && npm start   # terminal 1 — port 3001
 > cd client && npm install && npm run dev # terminal 2 — port 5173
@@ -107,14 +108,3 @@ Then just open **http://localhost:3001** — no separate dev server needed.
    presentational — they just render whatever state the hook gives them.
 6. **Cleanup**: when a socket closes, the server removes it from its room
    and notifies everyone else (`user_left`).
-
-## Ideas to extend this project
-
-- Typing indicators (`{ type: "typing" }` broadcast to the room).
-- Persist messages with SQLite/Redis so history survives a refresh.
-- Real WebRTC data-channel P2P — this server already gives you a signaling
-  channel to exchange SDP offers/answers over.
-- Reconnect logic with exponential backoff in `useChatSocket`.
-- Per-client rate limiting on the server to prevent spam.
-
-Have fun exploring!
